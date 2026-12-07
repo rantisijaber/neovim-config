@@ -37,6 +37,17 @@ require("lazy").setup({
   },
 
   {
+    "sainnhe/sonokai",
+    lazy = false,
+    priority = 1000,
+    init = function()
+      vim.g.sonokai_style = "andromeda"
+      vim.g.sonokai_enable_italic = 1
+      vim.g.sonokai_better_performance = 1
+    end,
+  },
+
+  {
     "lervag/vimtex",
     ft = "tex",
     config = function()
@@ -175,6 +186,8 @@ require("lazy").setup({
             "verilog",
             "c3",
             "zig",
+            "ocaml",
+            "ocaml_interface",
           },
 
           highlight = {
@@ -211,7 +224,7 @@ vim.opt.softtabstop = 4
 vim.opt.expandtab = true
 vim.opt.smartindent = true
 
-vim.cmd([[colorscheme tokyonight-night]])
+vim.cmd([[colorscheme sonokai]])
 
 vim.diagnostic.config({
   virtual_text = {
@@ -326,6 +339,17 @@ vim.api.nvim_create_autocmd(
       local opts = {
         buffer = args.buf,
       }
+
+      vim.keymap.set(
+        "n",
+        "K",
+        vim.lsp.buf.hover,
+        vim.tbl_extend(
+          "force",
+          opts,
+          { desc = "Hover" }
+        )
+      )
 
       vim.keymap.set(
         "n",
@@ -1055,36 +1079,75 @@ vim.keymap.set("x", "<leader>cm", function()
     vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
 end, { desc = "C: add macro backslashes to selection" })
 
+-- OCaml ---------------------------------------------------------------
+-- Toolchain (run in a shell with your opam switch active):
+--   opam install dune ocaml-lsp-server ocamlformat utop
+-- Start nvim from a shell where `eval $(opam env)` has been run.
 vim.lsp.config("ocamllsp", {
   cmd = { "ocamllsp" },
   filetypes = { "ocaml", "ocaml.menhir", "ocaml.interface", "ocaml.ocamllex", "reason", "dune" },
   root_markers = { "dune-project", "dune-workspace", "*.opam", ".git" },
+  capabilities = capabilities,
 })
 vim.lsp.enable("ocamllsp")
 
+local ocaml_group = vim.api.nvim_create_augroup("OCamlSetup", { clear = true })
+
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = { "ocaml", "ocaml.interface", "dune" },
+  group = ocaml_group,
+  pattern = { "ocaml", "ocaml.interface", "ocaml.menhir", "ocaml.ocamllex", "dune" },
   callback = function()
     vim.opt_local.shiftwidth = 2
     vim.opt_local.tabstop = 2
+    vim.opt_local.softtabstop = 2
     vim.opt_local.expandtab = true
+
+    local function dune(cmd)
+      local root = vim.fs.root(0, { "dune-project", "dune-workspace" })
+      if not root then
+        vim.notify("OCaml: no dune-project found above this file", vim.log.levels.ERROR)
+        return
+      end
+      run_in_term("cd " .. vim.fn.shellescape(root) .. " && " .. cmd)
+    end
+
+    vim.keymap.set("n", "<leader>ob", function() dune("dune build") end,
+      { buffer = 0, desc = "OCaml: dune build" })
+
+    vim.keymap.set("n", "<leader>ot", function() dune("dune test") end,
+      { buffer = 0, desc = "OCaml: dune test" })
+
+    vim.keymap.set("n", "<leader>or", function()
+      vim.ui.input({ prompt = "dune exec: ", default = "./bin/main.exe" }, function(target)
+        if target and target ~= "" then
+          dune("dune exec " .. target)
+        end
+      end)
+    end, { buffer = 0, desc = "OCaml: dune exec" })
+
+    vim.keymap.set("n", "<leader>ou", function() dune("dune utop") end,
+      { buffer = 0, desc = "OCaml: dune utop" })
+
+    vim.keymap.set("n", "<leader>of", function()
+      run_in_term("ocaml " .. vim.fn.shellescape(vim.fn.expand("%:p")))
+    end, { buffer = 0, desc = "OCaml: run current file" })
   end,
 })
 
+-- Format with ocamlformat on save, but only in projects that have a
+-- .ocamlformat file (ocamlformat refuses to run without one).
 vim.api.nvim_create_autocmd("BufWritePre", {
+  group = ocaml_group,
   pattern = { "*.ml", "*.mli" },
-  callback = function() vim.lsp.buf.format({ async = false }) end,
-})
-
-vim.api.nvim_create_autocmd("LspAttach", {
-  callback = function(ev)
-    local o = { buffer = ev.buf }
-    vim.keymap.set("n", "gd", vim.lsp.buf.definition, o)
-    vim.keymap.set("n", "K", vim.lsp.buf.hover, o)
-    vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, o)
-    vim.keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, o)
-    vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, o)
-    vim.keymap.set("n", "]d", vim.diagnostic.goto_next, o)
+  callback = function(args)
+    if vim.fs.root(args.buf, ".ocamlformat") then
+      vim.lsp.buf.format({
+        bufnr = args.buf,
+        name = "ocamllsp",
+        async = false,
+        timeout_ms = 2000,
+      })
+    end
   end,
 })
 
