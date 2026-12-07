@@ -716,7 +716,7 @@ vim.api.nvim_create_autocmd(
         "<leader>cc",
         function()
           local src, out = paths()
-          run_in_term("cc -Wall -Wextra -g -std=c17 " .. src .. " -o " .. out)
+          run_in_term("cc -Wall -Wextra -g -std=c23 " .. src .. " -o " .. out)
         end,
         {
           buffer = 0,
