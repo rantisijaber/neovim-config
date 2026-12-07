@@ -42,7 +42,7 @@ require("lazy").setup({
     priority = 1000,
     init = function()
       vim.g.sonokai_style = "andromeda"
-      vim.g.sonokai_enable_italic = 1
+      vim.g.sonokai_enable_italic = 0
       vim.g.sonokai_better_performance = 1
     end,
   },
@@ -1078,6 +1078,8 @@ vim.keymap.set("x", "<leader>cm", function()
   vim.api.nvim_feedkeys(
     vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
 end, { desc = "C: add macro backslashes to selection" })
+
+
 
 -- OCaml ---------------------------------------------------------------
 -- Toolchain (run in a shell with your opam switch active):
