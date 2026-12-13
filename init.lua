@@ -33,6 +33,23 @@ vim.filetype.add({
 require("lazy").setup({
 
   {
+    "oskarnurm/koda.nvim",
+    lazy = false,
+    priority = 1000,
+    config = function()
+      require("koda").setup({
+        styles = {
+          functions = { bold = true },
+          strings = { bold = true },
+        },
+        colors = {
+          bg = "#070806",
+        },
+      })
+    end,
+  },
+
+  {
     "folke/tokyonight.nvim",
   },
 
@@ -224,7 +241,11 @@ vim.opt.softtabstop = 4
 vim.opt.expandtab = true
 vim.opt.smartindent = true
 
-vim.cmd([[colorscheme sonokai]])
+if vim.env.ITERM_PROFILE == "black/white" then
+  vim.cmd([[colorscheme koda-dark]])
+else
+  vim.cmd([[colorscheme sonokai]])
+end
 
 vim.diagnostic.config({
   virtual_text = {
